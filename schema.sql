@@ -26,3 +26,11 @@ CREATE TABLE IF NOT EXISTS assets (
   owner   TEXT,
   created INTEGER
 );
+
+-- Conteúdo dos ficheiros quando não se usa o R2 (plano gratuito sem cartão): pedaços de ~1 MB
+CREATE TABLE IF NOT EXISTS blob_parts (
+  id   TEXT    NOT NULL,
+  n    INTEGER NOT NULL,
+  data BLOB    NOT NULL,
+  PRIMARY KEY (id, n)
+);

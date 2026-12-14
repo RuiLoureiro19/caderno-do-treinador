@@ -7,10 +7,30 @@
 //   ACCESS_AUD          "Application Audience (AUD) Tag" da aplicação no Cloudflare Access
 //   VIEWERS             (opcional) emails que só podem consultar, separados por vírgulas
 //   DEV_EMAIL           (só para testes locais) email usado quando não há Cloudflare Access
-// Ligações (bindings): DB → base de dados D1; FILES → bucket R2.
+// Ligações (bindings): DB → base de dados D1; FILES → bucket R2 (opcional).
+// Sem R2, os ficheiros ficam na própria base de dados D1, partidos em pedaços de ~1 MB (tabela blob_parts).
 
 const MAX_DOC = 1_900_000;           // D1 aceita até ~2 MB por valor
 const MAX_FILE = 20 * 1024 * 1024;   // 20 MB por ficheiro
+const PART = 1_000_000;              // pedaço de ficheiro guardado no D1 (cada valor tem de ficar abaixo de 2 MB)
+
+/* ---------- Ficheiros: R2 se existir, senão D1 ---------- */
+async function putFile(env, id, buf, type){
+  if (env.FILES){ await env.FILES.put(id, buf, { httpMetadata: { contentType: type } }); return; }
+  const bytes = new Uint8Array(buf), stmts = [];
+  for (let n = 0, off = 0; off < bytes.length || n === 0; n++, off += PART)
+    stmts.push(env.DB.prepare("INSERT INTO blob_parts (id,n,data) VALUES (?1,?2,?3)").bind(id, n, bytes.slice(off, off + PART)));
+  await env.DB.batch(stmts);
+}
+async function getFile(env, id){
+  if (env.FILES){ const o = await env.FILES.get(id); return o ? { body: o.body, type: o.httpMetadata?.contentType } : null; }
+  const meta = await env.DB.prepare("SELECT type FROM assets WHERE id=?1").bind(id).first();
+  const parts = (await env.DB.prepare("SELECT data FROM blob_parts WHERE id=?1 ORDER BY n").bind(id).all()).results || [];
+  if (!parts.length) return null;
+  const chunks = parts.map(p => new Uint8Array(p.data)), len = chunks.reduce((a, c) => a + c.length, 0), out = new Uint8Array(len);
+  let off = 0; for (const c of chunks){ out.set(c, off); off += c.length; }
+  return { body: out, type: meta?.type };
+}
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -80,9 +100,10 @@ export async function onRequest(ctx){
     // ficheiros (imagens): servidos a quem tem acesso à app
     if (path.startsWith("blob/") && method === "GET"){
       const user = await getUser(request, env); if (!user) return fail(401, "unauthenticated", "Sem sessão");
-      const obj = await env.FILES.get(path.slice(5));
-      if (!obj) return new Response("Não encontrado", { status: 404 });
-      return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "application/octet-stream", "cache-control": "private, max-age=31536000, immutable" } });
+      const id = path.slice(5); if (!/^[a-f0-9]{32}$/.test(id)) return new Response("Não encontrado", { status: 404 });
+      const f = await getFile(env, id);
+      if (!f) return new Response("Não encontrado", { status: 404 });
+      return new Response(f.body, { headers: { "content-type": f.type || "application/octet-stream", "cache-control": "private, max-age=31536000, immutable" } });
     }
     const user = await getUser(request, env);
     if (!user) return fail(401, "unauthenticated", "Entre na app através do Cloudflare Access");
@@ -155,7 +176,7 @@ export async function onRequest(ctx){
       const buf = await request.arrayBuffer();
       if (buf.byteLength > MAX_FILE) return fail(413, "too_large", "Ficheiro com mais de 20 MB");
       const id = crypto.randomUUID().replace(/-/g, "");
-      await env.FILES.put(id, buf, { httpMetadata: { contentType: type } });
+      await putFile(env, id, buf, type);
       await env.DB.prepare("INSERT INTO assets (id,type,size,owner,created) VALUES (?1,?2,?3,?4,?5)").bind(id, type, buf.byteLength, user.id, Date.now()).run();
       return json({ id, url: "/api/blob/" + id, contentType: type, size: buf.byteLength });
     }

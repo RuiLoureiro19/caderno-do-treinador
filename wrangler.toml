@@ -8,9 +8,10 @@ binding = "DB"
 database_name = "caderno"
 database_id = "local-dev"
 
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "caderno-ficheiros"
+# Opcional: com um bucket R2 os ficheiros vão para lá; sem ele, ficam no D1.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "caderno-ficheiros"
 
 [vars]
 DEV_EMAIL = "treinador@exemplo.pt"

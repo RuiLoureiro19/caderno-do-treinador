@@ -34,3 +34,16 @@ CREATE TABLE IF NOT EXISTS blob_parts (
   data BLOB    NOT NULL,
   PRIMARY KEY (id, n)
 );
+
+-- Contas da app (entrada com email e palavra-passe)
+CREATE TABLE IF NOT EXISTS users (
+  email       TEXT PRIMARY KEY,
+  name        TEXT,
+  role        TEXT NOT NULL,          -- owner (dono) | editor (adjunto) | viewer (só consulta)
+  hash        TEXT NOT NULL,          -- PBKDF2-SHA256
+  salt        TEXT NOT NULL,
+  must_change INTEGER NOT NULL DEFAULT 0,
+  fails       INTEGER NOT NULL DEFAULT 0,
+  lock_until  INTEGER NOT NULL DEFAULT 0,
+  created     INTEGER
+);

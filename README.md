@@ -8,7 +8,7 @@ A mesma página do Caderno do Treinador que existe no Claude, a correr numa app 
 - **API:** `src/api.js`, ligada a:
   - **D1** (`DB`): documentos e também os ficheiros, em pedaços de ~1 MB;
   - **R2** (`FILES`, opcional): se existir, os ficheiros vão para lá.
-- **Entrada:** Cloudflare Access no endereço da app. Só entram os emails autorizados.
+- **Entrada:** email e palavra-passe da própria app (`src/auth.js`, `public/entrar.html`, `public/conta.html`). O dono cria as contas dos adjuntos. Não precisa de cartão nem do Cloudflare Access.
 
 ## Configuração (uma vez)
 
@@ -19,7 +19,9 @@ A mesma página do Caderno do Treinador que existe no Claude, a correr numa app 
 3. **Worker.** Vá a *Workers & Pages → Create application → From Git repository → Connect GitHub* e escolha este repositório:
    - *Build command*: deixe vazio;
    - *Deploy command*: `npx wrangler deploy`.
-4. **Entrada por email.** No Worker, vá a *Settings → Domains & Routes → workers.dev* e ative o **Cloudflare Access**. Copie a **AUD** e o **Team domain** para `ACCESS_AUD` e `ACCESS_TEAM_DOMAIN`, em `wrangler.toml`. Em *Zero Trust → Access*, autorize os emails da equipa técnica.
+4. **Segredo da app.** No Worker, vá a *Settings → Variables and Secrets → Add*, escolha o tipo **Secret** e crie `APP_SECRET` com uma frase longa só sua (mínimo 12 caracteres). Serve para assinar as sessões e é o código pedido na primeira entrada.
+5. **Primeira entrada.** Abra a app, entre com o email do dono (`OWNER_EMAIL`) e o código `APP_SECRET`, e escolha a sua palavra-passe.
+6. **Adjuntos.** Em **👤 Conta**, crie as contas da equipa técnica (email e palavra-passe provisória).
 
 ## Passar os dados do Claude para aqui
 

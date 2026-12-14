@@ -10,6 +10,8 @@
 // Ligações (bindings): DB → base de dados D1; FILES → bucket R2 (opcional).
 // Sem R2, os ficheiros ficam na própria base de dados D1, partidos em pedaços de ~1 MB (tabela blob_parts).
 
+import { handleAuth, userFromSession } from "./auth.js";
+
 const MAX_DOC = 1_900_000;           // D1 aceita até ~2 MB por valor
 const MAX_FILE = 20 * 1024 * 1024;   // 20 MB por ficheiro
 const PART = 1_000_000;              // pedaço de ficheiro guardado no D1 (cada valor tem de ficar abaixo de 2 MB)
@@ -71,6 +73,13 @@ async function accessEmail(request, env){
   return ok && payload.email ? String(payload.email).toLowerCase() : null;
 }
 async function getUser(request, env){
+  // 1) entrada própria da app (email + palavra-passe, cookie de sessão)
+  const su = await userFromSession(request, env);
+  if (su){
+    const id = "u_" + (await sha("caderno:" + su.email)).slice(0, 22);
+    return { id, email: su.email, name: su.name, isOwner: su.role === "owner", canEdit: su.role !== "viewer" };
+  }
+  // 2) Cloudflare Access (se estiver configurado)
   const email = await accessEmail(request, env);
   if (!email) return null;
   const id = "u_" + (await sha("caderno:" + email)).slice(0, 22);
@@ -97,6 +106,10 @@ export async function onRequest(ctx){
   const path = (params.path || []).join("/");
   const method = request.method;
   try {
+    if (path.startsWith("auth/") || path === "users"){
+      const r = await handleAuth(path, request, env);
+      if (r) return r;
+    }
     // ficheiros (imagens): servidos a quem tem acesso à app
     if (path.startsWith("blob/") && method === "GET"){
       const user = await getUser(request, env); if (!user) return fail(401, "unauthenticated", "Sem sessão");
@@ -109,8 +122,8 @@ export async function onRequest(ctx){
     if (!user) return fail(401, "unauthenticated", "Entre na app através do Cloudflare Access");
 
     if (path === "me"){
-      await env.DB.prepare("INSERT INTO members (id,email,name,last) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET last=?4, email=?2")
-        .bind(user.id, user.email, user.email.split("@")[0], Date.now()).run();
+      await env.DB.prepare("INSERT INTO members (id,email,name,last) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET last=?4, email=?2, name=?3")
+        .bind(user.id, user.email, user.name || user.email.split("@")[0], Date.now()).run();
       return json({ id: user.id, email: user.email, isOwner: user.isOwner, canEdit: user.canEdit });
     }
     if (path === "profiles" && method === "POST"){

@@ -9,7 +9,7 @@
     let r;
     try { r = await fetch("/api/" + path, { credentials: "same-origin", ...opts }); }
     catch { throw err("unavailable", "Sem ligação ao servidor"); }
-    if (r.status === 401){ throw err("unauthenticated", "Sessão terminada: recarregue a página para voltar a entrar"); }
+    if (r.status === 401){ location.replace("/entrar?volta=" + encodeURIComponent(location.pathname)); throw err("unauthenticated", "Sessão terminada"); }
     const txt = await r.text(); let body = null; try { body = txt ? JSON.parse(txt) : null; } catch {}
     if (!r.ok) throw err(body?.error?.code || (r.status === 403 ? "invalid_argument" : "unavailable"), body?.error?.message || txt);
     return body;
@@ -103,6 +103,16 @@
       setTimeout(() => URL.revokeObjectURL(u), 10000);
     }
   };
+
+  /* ---------- Botões «Conta» e «Sair» no cabeçalho do caderno ---------- */
+  function addAccountButtons(){
+    const bar = document.querySelector(".season-bar"); if (!bar || document.getElementById("ctAccount")) return;
+    const a = document.createElement("a"); a.id = "ctAccount"; a.className = "btn"; a.href = "/conta"; a.textContent = "👤 Conta"; a.title = "Palavra-passe e contas da equipa técnica";
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost"; b.textContent = "Sair";
+    b.addEventListener("click", async () => { try { await fetch("/api/auth/logout", { method: "POST" }); } catch {} location.replace("/entrar"); });
+    bar.append(a, b);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addAccountButtons); else addAccountButtons();
 
   const services = { db: { collection }, user, assets, downloads };
   window.claude = {

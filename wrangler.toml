@@ -6,6 +6,7 @@ compatibility_date = "2025-06-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+run_worker_first = true   # o Worker confirma a sessão antes de mostrar o caderno
 
 [[d1_databases]]
 binding = "DB"
@@ -14,6 +15,8 @@ database_id = "1128ed4c-4b9c-4399-9588-0626051c6b17"
 
 [vars]
 OWNER_EMAIL = "rl19@outlook.com"
-# Preenchidos depois de ligar o Cloudflare Access ao workers.dev:
+# Entrada: email + palavra-passe da própria app. O segredo APP_SECRET define-se no painel do Cloudflare
+# (Worker → Settings → Variables and Secrets → tipo "Secret"), nunca aqui.
+# Opcional, só se um dia usar o Cloudflare Access:
 ACCESS_TEAM_DOMAIN = ""
 ACCESS_AUD = ""

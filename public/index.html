@@ -546,7 +546,7 @@ body.ro .drill-mv, tr.is-locked .drill-mv, body.p-view .drill-mv{display:none}
   <main id="main"></main>
 
   <footer style="margin-top:28px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
-    <span class="status"><span id="status">A abrir o caderno…</span> · versão 69</span>
+    <span class="status"><span id="status">A abrir o caderno…</span> · versão 70</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn small" id="exportBtn" type="button">Exportar cópia (JSON)</button>
       <label class="btn small" for="importFile" style="cursor:pointer">Importar cópia</label>
@@ -826,9 +826,9 @@ function applyZZUpdate(){
   if (n){ persist(s.id); render(); toast(`Fichas dos atletas atualizadas com o zerozero (${n} atletas)`); }
 }
 function subItems(){
-  if (!itemsCol || !metaReady || itemsSeason===currentId) return;
+  if (!itemsCol || !metaReady || (currentId && itemsSeason===currentId)) return;
   itemsSeason = currentId; if (itemsUnsub) { try { itemsUnsub(); } catch {} itemsUnsub = null; }
-  if (!currentId) return;
+  if (!currentId){ setSaveState("ok","Ligado · guardado automaticamente na nuvem"); return; }
   setSaveState("saving","A carregar a época…");
   let first = true;
   if (privUnsub){ try { privUnsub(); } catch {} privUnsub = null; }
@@ -4686,9 +4686,41 @@ document.addEventListener("change", e => {
 });
 
 /* Exportar / importar */
+/* Cópia completa: os ficheiros carregados (logótipos, ficheiros do modelo de jogo, imagens do ginásio) vão dentro da cópia,
+   para a cópia poder ser importada noutro sítio (ex.: a versão do caderno no Cloudflare). Ao importar, voltam a ser carregados. */
+async function inlineAssets(root){
+  let n = 0, fail = 0; const walk = async (o) => {
+    if (Array.isArray(o)){ for (const x of o) await walk(x); return; }
+    if (!o || typeof o !== "object") return;
+    if (o.asset && typeof o.url === "string" && !o.url.startsWith("data:")){
+      try { const r = await fetch(o.url); if (!r.ok) throw 0; const bl = await r.blob();
+        o.url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(bl); }); n++; }
+      catch { fail++; }
+    }
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === "object") await walk(o[k]);
+  };
+  await walk(root); return {n, fail};
+}
+async function rehostAssets(root){
+  const a = await getAssets(); if (!a) return 0; let n = 0;
+  const walk = async (o) => {
+    if (Array.isArray(o)){ for (const x of o) await walk(x); return; }
+    if (!o || typeof o !== "object") return;
+    if (o.asset && typeof o.url === "string" && o.url.startsWith("data:")){
+      try { const bl = await (await fetch(o.url)).blob(); const r = await a.upload(bl, {type: bl.type || o.type || "application/octet-stream"});
+        o.asset = r.id; o.url = r.url || ("/_blob/" + r.id); n++; } catch {}
+    }
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === "object") await walk(o[k]);
+  };
+  await walk(root); return n;
+}
 document.getElementById("exportBtn").addEventListener("click", async () => {
   if (col){ try { for (const sid of Object.keys(seasons)) await loadAllItems(sid); } catch { toast("Não foi possível ler todas as épocas. Tente de novo."); return; } }
-  const data = JSON.stringify({app:"caderno-do-treinador",version:1,exportedAt:new Date().toISOString(),seasons:Object.values(seasons), library:Object.values(library)}, null, 2);
+  toast("A preparar a cópia completa, com as imagens e os ficheiros…");
+  const pack = JSON.parse(JSON.stringify({app:"caderno-do-treinador",version:2,exportedAt:new Date().toISOString(),seasons:Object.values(seasons), library:Object.values(library)}));
+  const inl = await inlineAssets(pack);
+  if (inl.fail) toast(`${inl.fail} ficheiro(s) não puderam ser incluídos na cópia`);
+  const data = JSON.stringify(pack);
   let dl = null; try { dl = await (window.claude?.use?.("downloads") ?? null); } catch {}
   if (dl){ try { await dl.save({filename:`caderno-do-treinador-${new Date().toISOString().slice(0,10)}.json`, data}); toast("Cópia exportada"); return; } catch(err){ if (err && err.code==="declined") return; } }
   if (!window.claude){ try { const u=URL.createObjectURL(new Blob([data],{type:"application/json"})); const a=document.createElement("a"); a.href=u; a.download=`caderno-do-treinador-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast("Cópia descarregada"); return; } catch {} }
@@ -4700,6 +4732,7 @@ document.getElementById("importFile").addEventListener("change", async e => {
     const j = JSON.parse(await f.text()); const list = Array.isArray(j.seasons) ? j.seasons : [];
     const lib = Array.isArray(j.library) ? j.library : [];
     if (!list.length && !lib.length) throw 0;
+    if (JSON.stringify(j).includes('"url":"data:')){ toast("A carregar as imagens e os ficheiros da cópia…"); const n = await rehostAssets(j); if (n) toast(`${n} ficheiro(s) carregados`); }
     for (const e of lib){ if (e && e.id) await libSave(e); }
     list.forEach(s => { const base = blankSeason(); const n = {...base, ...s}; n.id = n.id || base.id; ARR.forEach(k=>{ if (!Array.isArray(n[k])) n[k]=[]; }); seasons[n.id] = n; persist(n.id); });
     if (list.length) currentId = list[0].id || currentId; render(); toast(`${list.length} época(s) e ${lib.length} exercício(s) importados`);

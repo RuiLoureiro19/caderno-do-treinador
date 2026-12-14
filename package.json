@@ -3,6 +3,7 @@
   "private": true,
   "description": "Caderno do Treinador · versão Cloudflare (Pages + D1 + R2)",
   "scripts": {
+    "build": "echo \"A página já está pronta em public/: nada para compilar.\"",
     "gerar-pagina": "python3 tools/build.py caderno-do-treinador.html",
     "dev": "wrangler dev",
     "db:local": "wrangler d1 execute caderno --local --file=schema.sql",

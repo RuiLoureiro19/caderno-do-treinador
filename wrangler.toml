@@ -1,18 +1,19 @@
-# Só para testes locais (wrangler pages dev). No Cloudflare, as ligações configuram-se no painel do projeto Pages.
+# Caderno do Treinador · configuração do Worker (Cloudflare)
 name = "caderno-do-treinador"
-pages_build_output_dir = "public"
+main = "src/worker.js"
 compatibility_date = "2025-06-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "caderno"
-database_id = "local-dev"
-
-# Opcional: com um bucket R2 os ficheiros vão para lá; sem ele, ficam no D1.
-# [[r2_buckets]]
-# binding = "FILES"
-# bucket_name = "caderno-ficheiros"
+database_id = "PREENCHER_COM_O_ID_DA_BASE_DE_DADOS"
 
 [vars]
-DEV_EMAIL = "treinador@exemplo.pt"
-OWNER_EMAIL = "treinador@exemplo.pt"
+OWNER_EMAIL = "PREENCHER_COM_O_EMAIL_DO_DONO"
+# Preenchidos depois de ligar o Cloudflare Access ao workers.dev:
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""

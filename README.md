@@ -1,41 +1,30 @@
 # Caderno do Treinador · versão Cloudflare
 
-A mesma página do Caderno do Treinador que existe no Claude, a correr numa app própria no Cloudflare.
+A mesma página do Caderno do Treinador que existe no Claude, a correr numa app própria no Cloudflare: um Worker com static assets e uma base de dados D1.
 
 - **Página:** `public/index.html`. É gerada a partir da página do Claude por `tools/build.py`.
 - **Ligação ao armazenamento:** `public/claude-shim.js`. Dá à página as mesmas funções que ela usa no Claude (dados, utilizador, ficheiros, descargas), mas guardando tudo no Cloudflare.
-- **API:** `functions/api/[[path]].js`. É uma Pages Function com:
-  - **D1** (base de dados), com a ligação chamada `DB`. Sem R2, guarda também os ficheiros (imagens, PDF), em pedaços de ~1 MB;
-  - **R2** (ficheiros, opcional), com a ligação chamada `FILES`. Pede um método de pagamento, mesmo dentro do plano gratuito.
-- **Entrada:** Cloudflare Access. Só entram os emails autorizados, com um código enviado por email.
+- **Worker:** `src/worker.js`. Serve a página e envia `/api/...` para `src/api.js`.
+- **API:** `src/api.js`, ligada a:
+  - **D1** (`DB`): documentos e também os ficheiros, em pedaços de ~1 MB;
+  - **R2** (`FILES`, opcional): se existir, os ficheiros vão para lá.
+- **Entrada:** Cloudflare Access no endereço da app. Só entram os emails autorizados.
 
-## Configuração no Cloudflare (uma vez)
+## Configuração (uma vez)
 
-1. **Base de dados.** Vá a *Storage & Databases → D1 → Create* e dê-lhe o nome `caderno`.
-   Depois, em *Console*, cole o conteúdo de `schema.sql` e carregue em *Execute*.
-2. **Ficheiros (opcional).** Só se quiser usar o R2: vá a *R2 → Create bucket* e dê-lhe o nome `caderno-ficheiros`. Sem R2, as imagens ficam no D1 e não é preciso associar cartão.
-3. **App.** Vá a *Workers & Pages → Create → Pages → Connect to Git*, escolha este repositório e preencha:
+1. **Base de dados.** Crie a base D1 `caderno` e execute `schema.sql` na consola.
+2. **`wrangler.toml`.** Preencha:
+   - `database_id`, com o ID da base D1;
+   - `OWNER_EMAIL`, com o email do dono.
+3. **Worker.** Vá a *Workers & Pages → Create application → From Git repository → Connect GitHub* e escolha este repositório:
    - *Build command*: deixe vazio;
-   - *Build output directory*: `public`.
-4. **Ligações.** No projeto, vá a *Settings → Bindings* e crie:
-   - *D1 database* com o nome `DB`, a apontar para `caderno`;
-   - *R2 bucket* com o nome `FILES`, a apontar para `caderno-ficheiros` (só se criou o R2).
-5. **Entrada por email.** Vá a *Zero Trust → Access → Applications → Add → Self-hosted*:
-   - domínio: o endereço da app (por exemplo `caderno-do-treinador.pages.dev`);
-   - política: *Allow*, com *Emails* igual ao seu email e aos dos adjuntos.
-
-   Copie o **Application Audience (AUD) Tag** da aplicação. Em *Zero Trust → Settings* veja o **Team domain**, que é do tipo `xxx.cloudflareaccess.com`.
-6. **Variáveis.** No projeto Pages, vá a *Settings → Variables and Secrets* e crie:
-   - `OWNER_EMAIL`: o seu email. O dono define as permissões dos adjuntos;
-   - `ACCESS_TEAM_DOMAIN`: o Team domain do passo 5;
-   - `ACCESS_AUD`: a AUD Tag do passo 5;
-   - `VIEWERS` (opcional): emails que só podem consultar.
-7. **Publicar.** Volte a publicar o projeto (*Deployments → Retry deployment*) para que as ligações e as variáveis passem a valer.
+   - *Deploy command*: `npx wrangler deploy`.
+4. **Entrada por email.** No Worker, vá a *Settings → Domains & Routes → workers.dev* e ative o **Cloudflare Access**. Copie a **AUD** e o **Team domain** para `ACCESS_AUD` e `ACCESS_TEAM_DOMAIN`, em `wrangler.toml`. Em *Zero Trust → Access*, autorize os emails da equipa técnica.
 
 ## Passar os dados do Claude para aqui
 
-1. No caderno do Claude, use **Exportar cópia (JSON)**, no rodapé.
-2. Na app do Cloudflare, use **Importar cópia** e escolha esse ficheiro.
+1. No caderno do Claude, use **Exportar cópia (JSON)**.
+2. Na app, use **Importar cópia**.
 
 ## Atualizar a página quando o caderno do Claude muda
 
@@ -50,7 +39,7 @@ O comando gera de novo `public/index.html`. Ao enviar a alteração para o GitHu
 ```
 npm install
 npm run db:local
-npx wrangler pages dev public
+npx wrangler dev
 ```
 
-Em teste local não há Cloudflare Access: o email usado é o de `DEV_EMAIL`, definido em `wrangler.toml`.
+Os testes locais usam o email definido em `.dev.vars` (`DEV_EMAIL`), porque não há Cloudflare Access.

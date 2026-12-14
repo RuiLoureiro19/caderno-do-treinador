@@ -13,7 +13,7 @@ database_name = "caderno"
 database_id = "1128ed4c-4b9c-4399-9588-0626051c6b17"
 
 [vars]
-OWNER_EMAIL = "PREENCHER_COM_O_EMAIL_DO_DONO"
+OWNER_EMAIL = "rl19@outlook.com"
 # Preenchidos depois de ligar o Cloudflare Access ao workers.dev:
 ACCESS_TEAM_DOMAIN = ""
 ACCESS_AUD = ""

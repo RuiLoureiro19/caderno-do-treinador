@@ -10,7 +10,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "caderno"
-database_id = "PREENCHER_COM_O_ID_DA_BASE_DE_DADOS"
+database_id = "1128ed4c-4b9c-4399-9588-0626051c6b17"
 
 [vars]
 OWNER_EMAIL = "PREENCHER_COM_O_EMAIL_DO_DONO"

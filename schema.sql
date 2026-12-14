@@ -1,0 +1,28 @@
+-- Caderno do Treinador · base de dados (Cloudflare D1)
+-- Cada registo da app (épocas, treinos, jogos, atletas, biblioteca…) é um "documento" guardado como JSON.
+CREATE TABLE IF NOT EXISTS docs (
+  coll    TEXT    NOT NULL,           -- coleção, ex.: "items", "seasons", "acl", "data/users/u_…"
+  id      TEXT    NOT NULL,           -- identificador do documento
+  data    TEXT,                       -- conteúdo em JSON
+  updated INTEGER NOT NULL,           -- última alteração (ms)
+  deleted INTEGER NOT NULL DEFAULT 0, -- 1 = apagado (fica a marca para os outros aparelhos saberem)
+  PRIMARY KEY (coll, id)
+);
+CREATE INDEX IF NOT EXISTS docs_by_update ON docs (coll, updated);
+
+-- Quem já entrou na app (para a janela "Equipa técnica" mostrar nomes)
+CREATE TABLE IF NOT EXISTS members (
+  id    TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  name  TEXT,
+  last  INTEGER
+);
+
+-- Ficheiros carregados (fotografias, logótipos, imagens do ginásio); o conteúdo fica no R2
+CREATE TABLE IF NOT EXISTS assets (
+  id      TEXT PRIMARY KEY,
+  type    TEXT,
+  size    INTEGER,
+  owner   TEXT,
+  created INTEGER
+);

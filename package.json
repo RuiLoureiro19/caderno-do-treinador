@@ -1,0 +1,11 @@
+{
+  "name": "caderno-do-treinador",
+  "private": true,
+  "description": "Caderno do Treinador · versão Cloudflare (Pages + D1 + R2)",
+  "scripts": {
+    "build": "python3 tools/build.py caderno-do-treinador.html",
+    "dev": "wrangler pages dev public",
+    "db:local": "wrangler d1 execute caderno --local --file=schema.sql"
+  },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

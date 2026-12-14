@@ -1,0 +1,17 @@
+# Só para testes locais (wrangler pages dev). No Cloudflare, as ligações configuram-se no painel do projeto Pages.
+name = "caderno-do-treinador"
+pages_build_output_dir = "public"
+compatibility_date = "2025-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "caderno"
+database_id = "local-dev"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "caderno-ficheiros"
+
+[vars]
+DEV_EMAIL = "treinador@exemplo.pt"
+OWNER_EMAIL = "treinador@exemplo.pt"

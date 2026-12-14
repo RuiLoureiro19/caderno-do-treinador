@@ -1,0 +1,25 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); logs=[]
+    A=b.new_context(viewport={"width":1300,"height":1100}); pa=A.new_page()
+    pa.on("pageerror", lambda e: logs.append("A PAGEERROR: "+str(e)))
+    pa.goto("http://127.0.0.1:8788/"); pa.wait_for_timeout(2500)
+    pa.click('#newSeasonBtn'); pa.wait_for_timeout(300)
+    pa.fill('#s-name','2026/27'); pa.fill('#s-club','AD Teste B')
+    pa.locator('#modalRoot button[type=submit], #modalRoot .btn.primary').first.click(); pa.wait_for_timeout(1500)
+    pa.click('[data-tab="plantel"]'); pa.wait_for_timeout(400)
+    pa.locator('details.add summary').first.click(); pa.wait_for_timeout(200)
+    print(pa.evaluate("[...document.querySelectorAll('details.add[open] input, details.add[open] select')].map(e=>e.name||e.id).slice(0,8).join(',')"))
+    pa.fill('details.add[open] [name="name"]','Jogador Teste'); pa.locator('details.add[open] button[type=submit]').click(); pa.wait_for_timeout(2500)
+    print('A pill:', pa.inner_text('#savePill'))
+    B=b.new_context(viewport={"width":1300,"height":1100}); pb=B.new_page()
+    pb.on("pageerror", lambda e: logs.append("B PAGEERROR: "+str(e)))
+    pb.goto("http://127.0.0.1:8788/"); pb.wait_for_timeout(3500)
+    pb.click('[data-tab="plantel"]'); pb.wait_for_timeout(400)
+    print('B sees player:', 'Jogador Teste' in pb.inner_text('#main'), '| B pill:', pb.inner_text('#savePill'))
+    # live update A -> B
+    pa.locator('details.add summary').first.click(); pa.wait_for_timeout(200)
+    pa.fill('details.add[open] [name="name"]','Segundo Atleta'); pa.locator('details.add[open] button[type=submit]').click(); pa.wait_for_timeout(6500)
+    pb.click('[data-tab="resumo"]'); pb.click('[data-tab="plantel"]'); pb.wait_for_timeout(300)
+    print('B live update:', 'Segundo Atleta' in pb.inner_text('#main'))
+    print("\n".join(logs) or 'no errors'); b.close()

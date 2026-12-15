@@ -45,5 +45,6 @@ CREATE TABLE IF NOT EXISTS users (
   must_change INTEGER NOT NULL DEFAULT 0,
   fails       INTEGER NOT NULL DEFAULT 0,
   lock_until  INTEGER NOT NULL DEFAULT 0,
-  created     INTEGER
+  created     INTEGER,
+  sv          INTEGER NOT NULL DEFAULT 0  -- versão das sessões: sobe para terminar a sessão em todos os aparelhos
 );

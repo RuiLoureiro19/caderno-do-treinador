@@ -35,7 +35,18 @@ async function getFile(env, id){
 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
-  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+
+/* Ficheiros carregados: imagens, vídeo, áudio e PDF abrem no navegador; tudo o resto é descarregado.
+   Nunca são tratados como página (evita que um ficheiro HTML/SVG carregado corra código com a sessão de quem o abre). */
+const INLINE = /^(image\/(png|jpe?g|gif|webp|avif|bmp)|video\/(mp4|webm|quicktime|ogg)|audio\/[a-z0-9.+-]+|application\/pdf)$/i;
+function fileHeaders(type){
+  const t = String(type || "").split(";")[0].trim().toLowerCase();
+  const h = { "x-content-type-options": "nosniff", "cache-control": "private, max-age=31536000, immutable", "cross-origin-resource-policy": "same-origin" };
+  if (INLINE.test(t)){ h["content-type"] = t; if (t !== "application/pdf") h["content-security-policy"] = "default-src 'none'; sandbox"; }
+  else { h["content-type"] = "application/octet-stream"; h["content-disposition"] = "attachment"; h["content-security-policy"] = "default-src 'none'; sandbox"; }
+  return h;
+}
 const fail = (status, code, message) => json({ error: { code, message } }, status);
 const list = (s) => String(s || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
 const enc = new TextEncoder();
@@ -48,10 +59,11 @@ async function sha(s){
 /* ---------- Identificação (Cloudflare Access) ---------- */
 let certCache = { at: 0, keys: [] };
 const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+export const isLocal = (request) => ["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.url).hostname);
 async function accessEmail(request, env){
   const token = request.headers.get("cf-access-jwt-assertion");
   if (!token){
-    if (env.DEV_EMAIL && !env.ACCESS_AUD) return env.DEV_EMAIL.toLowerCase();   // só em testes locais
+    if (env.DEV_EMAIL && !env.ACCESS_AUD && isLocal(request)) return env.DEV_EMAIL.toLowerCase();   // só em testes locais, nunca no endereço público
     return null;
   }
   const [h, p, sig] = token.split(".");
@@ -76,6 +88,7 @@ async function getUser(request, env){
   // 1) entrada própria da app (email + palavra-passe, cookie de sessão)
   const su = await userFromSession(request, env);
   if (su){
+    if (su.must_change) return null;                     // palavra-passe provisória: só pode ir a /conta mudá-la
     const id = "u_" + (await sha("caderno:" + su.email)).slice(0, 22);
     return { id, email: su.email, name: su.name, isOwner: su.role === "owner", canEdit: su.role !== "viewer" };
   }
@@ -106,6 +119,11 @@ export async function onRequest(ctx){
   const path = (params.path || []).join("/");
   const method = request.method;
   try {
+    // Pedidos que alteram dados só podem vir das páginas da própria app (proteção contra pedidos forjados de outros sites)
+    if (method !== "GET" && method !== "HEAD"){
+      const origin = request.headers.get("origin");
+      if (origin && origin !== new URL(request.url).origin) return fail(403, "permission_denied", "Pedido de outra origem recusado");
+    }
     if (path.startsWith("auth/") || path === "users"){
       const r = await handleAuth(path, request, env);
       if (r) return r;
@@ -116,10 +134,10 @@ export async function onRequest(ctx){
       const id = path.slice(5); if (!/^[a-f0-9]{32}$/.test(id)) return new Response("Não encontrado", { status: 404 });
       const f = await getFile(env, id);
       if (!f) return new Response("Não encontrado", { status: 404 });
-      return new Response(f.body, { headers: { "content-type": f.type || "application/octet-stream", "cache-control": "private, max-age=31536000, immutable" } });
+      return new Response(f.body, { headers: fileHeaders(f.type) });
     }
     const user = await getUser(request, env);
-    if (!user) return fail(401, "unauthenticated", "Entre na app através do Cloudflare Access");
+    if (!user) return fail(401, "unauthenticated", "Sessão terminada. Entre de novo.");
 
     if (path === "me"){
       await env.DB.prepare("INSERT INTO members (id,email,name,last) VALUES (?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET last=?4, email=?2, name=?3")
@@ -185,7 +203,7 @@ export async function onRequest(ctx){
     }
     if (path === "assets" && method === "POST"){
       if (!user.canEdit) return fail(403, "invalid_argument", "Sem permissão para carregar ficheiros");
-      const type = request.headers.get("content-type") || "application/octet-stream";
+      const type = (request.headers.get("content-type") || "application/octet-stream").slice(0, 100);
       const buf = await request.arrayBuffer();
       if (buf.byteLength > MAX_FILE) return fail(413, "too_large", "Ficheiro com mais de 20 MB");
       const id = crypto.randomUUID().replace(/-/g, "");
@@ -195,6 +213,7 @@ export async function onRequest(ctx){
     }
     return fail(404, "not_found", "Pedido desconhecido");
   } catch (e){
-    return fail(500, "internal", String(e && e.message || e));
+    console.error("api", path, e && e.stack || e);
+    return fail(500, "internal", "Erro no servidor. Tente de novo.");
   }
 }

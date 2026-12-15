@@ -61,6 +61,12 @@ td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;overflo
     </form>
   </section>
 
+  <section class="card">
+    <h2>Sessões</h2>
+    <p class="lbl" style="margin:-6px 0 12px">Perdeu o telemóvel ou entrou num computador que não é seu? Termina a sessão em todos os aparelhos, incluindo este. Depois é preciso voltar a entrar com a palavra-passe.</p>
+    <button type="button" id="logoutAll">Terminar sessão em todos os aparelhos</button>
+  </section>
+
   <section class="card" id="team" hidden>
     <h2>Contas da equipa técnica</h2>
     <form id="fUser">
@@ -116,6 +122,12 @@ td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;overflo
     try { await call("/api/users?email=" + encodeURIComponent(b.dataset.del), { method: "DELETE" }); loadUsers(); } catch (err){ say($("#uMsg"), err.message); }
   });
   $("#logout").addEventListener("click", async () => { await fetch("/api/auth/logout", { method: "POST" }); location.replace("/entrar"); });
+  $("#logoutAll").addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = "Confirmar: sair em todos os aparelhos"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Terminar sessão em todos os aparelhos"; }, 4000); return; }
+    try { await call("/api/auth/logout-all", { method: "POST" }); } catch {}
+    location.replace("/entrar");
+  });
 }
 </script>
 </body>

@@ -5,7 +5,8 @@
 import { onRequest, isLocal } from "./api.js";
 import { userFromSession } from "./auth.js";
 
-const PUBLIC = new Set(["/entrar", "/entrar.html", "/favicon.ico", "/robots.txt"]);   // os static assets servem /entrar.html como /entrar
+const PUBLIC = new Set(["/entrar", "/entrar.html", "/favicon.ico", "/favicon.png", "/robots.txt",
+  "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"]);   // o telemóvel lê o ícone e o manifesto sem sessão   // os static assets servem /entrar.html como /entrar
 
 export default {
   async fetch(request, env, ctx){

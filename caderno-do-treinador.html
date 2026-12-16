@@ -537,7 +537,7 @@ body.ro .drill-mv, tr.is-locked .drill-mv, body.p-view .drill-mv{display:none}
   <main id="main"></main>
 
   <footer style="margin-top:28px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
-    <span class="status"><span id="status">A abrir o caderno…</span> · versão 70</span>
+    <span class="status"><span id="status">A abrir o caderno…</span> · versão 71</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn small" id="exportBtn" type="button">Exportar cópia (JSON)</button>
       <label class="btn small" for="importFile" style="cursor:pointer">Importar cópia</label>
@@ -4012,10 +4012,10 @@ async function teamModal(){
     <div class="man-head"><div><span class="label">Só o dono do caderno vê esta janela</span><h2 id="tmTitle">👥 Equipa técnica · permissões</h2></div><button class="btn" type="button" data-tm="cancel">Fechar</button></div>
     <div style="padding:0 18px 18px;display:grid;gap:12px">
       <div class="perm-help"><b>Como funciona:</b>
-        <ol><li>No menu <b>Partilhar</b> do caderno, dê aos adjuntos acesso de <b>Editor</b>.</li>
+        <ol><li>${window.claude?.platform==="cloudflare" ? `Em <b>👤 Conta</b> → <b>Contas da equipa técnica</b>, crie a conta do adjunto com a permissão <b>Pode editar</b>.` : `No menu <b>Partilhar</b> do caderno, dê aos adjuntos acesso de <b>Editor</b>.`}</li>
         <li>Cada adjunto abre o caderno <b>uma vez</b> e passa a aparecer aqui.</li>
         <li>Escolha o que cada um pode fazer em cada área: <i>Sem acesso</i> (o separador desaparece), <i>Só ver</i>, <i>Alterar</i>, <i>Alterar e criar</i> ou <i>Tudo</i> (também apagar).</li></ol>
-        <p class="muted" style="margin:4px 0 0;font-size:.8rem">O diário é sempre privado de cada pessoa. Quem tem acesso de Leitor fica sempre em modo só leitura. Só o dono reabre treinos e jogos fechados.</p></div>
+        <p class="muted" style="margin:4px 0 0;font-size:.8rem">O diário é sempre privado de cada pessoa. Quem tem acesso de Leitor (ou “Só consulta”) fica sempre em modo só leitura. Só o dono reabre treinos e jogos fechados.</p></div>
       ${ids.length ? "" : `<p class="muted" style="margin:0">Ainda nenhum adjunto abriu o caderno com acesso de edição. Entretanto pode definir a <b>predefinição</b>, que se aplica a todos.</p>`}
       ${card("_default")}
       ${ids.map(card).join("")}

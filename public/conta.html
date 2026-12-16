@@ -81,11 +81,11 @@ td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;overflo
       <label>Email<input id="uEmail" type="email" required></label>
       <label>Nome<input id="uName" placeholder="Ex.: João Silva"></label>
       <label>Acesso<select id="uRole"><option value="editor">Pode alterar</option><option value="viewer">Só consulta</option></select></label>
-      <label>Palavra-passe provisória (mín. 8)<input id="uPass" type="text" autocomplete="off" minlength="8" required></label>
+      <label>Palavra-passe provisória (mín. 8)<input id="uPass" type="text" autocomplete="off" minlength="8" placeholder="Vazio = mudar só o acesso"></label>
       <button class="primary" type="submit">Criar / atualizar conta</button>
       <p class="msg" id="uMsg" role="status"></p>
     </form>
-    <p class="note">Envie ao adjunto o endereço do caderno, o email e a palavra-passe provisória: na primeira entrada ele escolhe uma nova. O que cada adjunto pode fazer dentro do caderno define-se no próprio caderno, em «👥 Equipa técnica». Para dar uma nova palavra-passe a quem a esqueceu, crie a conta outra vez com o mesmo email.</p>
+    <p class="note">Envie ao adjunto o endereço do caderno, o email e a palavra-passe provisória: na primeira entrada ele escolhe uma nova. O que cada adjunto pode fazer dentro do caderno define-se no próprio caderno, em «👥 Equipa técnica». Para mudar o acesso de alguém, use a lista abaixo (a palavra-passe não muda). Para dar uma nova palavra-passe a quem a esqueceu, crie a conta outra vez com o mesmo email.</p>
     <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Nome</th><th>Email</th><th>Acesso</th><th></th></tr></thead><tbody id="uList"></tbody></table></div>
   </section>
 </div>
@@ -101,7 +101,7 @@ td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;overflo
   let me = null;
   async function loadUsers(){
     const { users } = await call("/api/users");
-    $("#uList").innerHTML = users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.must_change ? ' <span class="tag">ainda não entrou</span>' : ""}</td><td>${esc(u.email)}</td><td>${ROLE[u.role] || esc(u.role)}</td>
+    $("#uList").innerHTML = users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.must_change ? ' <span class="tag">ainda não entrou</span>' : ""}</td><td>${esc(u.email)}</td><td>${u.role === "owner" ? "Dono" : `<select data-role="${esc(u.email)}" data-name="${esc(u.name)}" aria-label="Acesso de ${esc(u.name)}"><option value="editor" ${u.role==="editor"?"selected":""}>Pode alterar</option><option value="viewer" ${u.role==="viewer"?"selected":""}>Só consulta</option></select>`}</td>
       <td style="text-align:right">${u.role === "owner" ? "" : `<button type="button" class="danger" data-del="${esc(u.email)}">Apagar</button>`}</td></tr>`).join("");
   }
   call("/api/auth/state").then(st => {
@@ -121,8 +121,16 @@ td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;overflo
   $("#fUser").addEventListener("submit", async (e) => {
     e.preventDefault();
     try { await call("/api/users", { method: "POST", body: JSON.stringify({ email: $("#uEmail").value, name: $("#uName").value, role: $("#uRole").value, password: $("#uPass").value }) });
-      say($("#uMsg"), `Conta de ${$("#uEmail").value} pronta.`, true); e.target.reset(); loadUsers(); }
+      say($("#uMsg"), $("#uPass").value ? `Conta de ${$("#uEmail").value} pronta.` : `Acesso de ${$("#uEmail").value} atualizado.`, true); e.target.reset(); loadUsers(); }
     catch (err){ say($("#uMsg"), err.message); }
+  });
+  $("#uList").addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-role]"); if (!sel) return;
+    sel.disabled = true;
+    try { await call("/api/users", { method: "POST", body: JSON.stringify({ email: sel.dataset.role, name: sel.dataset.name, role: sel.value }) });
+      say($("#uMsg"), `Acesso de ${sel.dataset.name || sel.dataset.role} mudado para «${ROLE[sel.value]}». A palavra-passe não mudou.`, true); }
+    catch (err){ say($("#uMsg"), err.message); }
+    loadUsers();
   });
   $("#uList").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-del]"); if (!b) return;

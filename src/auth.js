@@ -138,9 +138,13 @@ export async function handleAuth(path, request, env){
       const { email, name, role, password } = await request.json();
       const e = normEmail(email), ro = role === "viewer" ? "viewer" : "editor";
       if (!okEmail(e)) return fail(400, "Email inválido.");
-      if (!okPassword(password)) return fail(400, "A palavra-passe provisória tem de ter pelo menos 8 caracteres.");
-      const ex = await env.DB.prepare("SELECT role FROM users WHERE email=?1").bind(e).first();
+      const ex = await env.DB.prepare("SELECT role,name FROM users WHERE email=?1").bind(e).first();
       if (ex && ex.role === "owner") return fail(400, "Esse email é o do dono.");
+      if (ex && !password){                               // conta que já existe, sem palavra-passe: muda só o nome e o acesso
+        await env.DB.prepare("UPDATE users SET name=?2, role=?3 WHERE email=?1").bind(e, String(name || ex.name || e.split("@")[0]).slice(0, 80), ro).run();
+        return json({ ok: true, updated: "role" });
+      }
+      if (!okPassword(password)) return fail(400, ex ? "Para dar uma nova palavra-passe provisória, use pelo menos 8 caracteres (ou deixe vazio para mudar só o acesso)." : "A palavra-passe provisória tem de ter pelo menos 8 caracteres.");
       const h = await hashPassword(password);
       await env.DB.prepare("INSERT INTO users (email,name,role,hash,salt,must_change,fails,lock_until,created) VALUES (?1,?2,?3,?4,?5,1,0,0,?6) ON CONFLICT(email) DO UPDATE SET name=?2, role=?3, hash=?4, salt=?5, must_change=1, fails=0, lock_until=0, sv=sv+1")
         .bind(e, String(name || e.split("@")[0]).slice(0, 80), ro, h.hash, h.salt, Date.now()).run();
